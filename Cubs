@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0"/>
+<title>Cubs 2025–2026 Planner (Offline)</title>
+<style>
+  :root { --bg:#f7f9fb; --ink:#111827; --muted:#6b7280; --line:#e5e7eb; --head:#e3eaf2; --accent:#2563eb; }
+  * { box-sizing: border-box; }
+  body { margin: 24px; font-family: system-ui, -apple-system, Segoe UI, Roboto, Arial, sans-serif; background: var(--bg); color: var(--ink); }
+  header { text-align:center; margin-bottom: 16px; }
+  h1 { margin:0 0 8px; font-size: 1.6rem; }
+  .sub { color: var(--muted); }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin: 16px 0; }
+  button, label[role="button"] {
+    border: 1px solid var(--line); background:#fff; padding: 8px 12px; border-radius: 8px;
+    cursor: pointer; box-shadow: 0 1px 0 rgba(0,0,0,.02);
+  }
+  button:hover, label[role="button"]:hover { background:#f3f4f6; }
+  table { width: 100%; border-collapse: collapse; background:#fff; border-radius: 10px; overflow: hidden; }
+  th, td { padding: 10px 12px; border-bottom: 1px solid var(--line); vertical-align: middle; }
+  th { background: var(--head); text-align: left; font-weight: 600; }
+  tr:last-child td { border-bottom: 0; }
+  select { width: 100%; padding: 8px; border:1px solid var(--line); border-radius: 8px; background:#fff; }
+  .nonthu { font-style: italic; color: var(--muted); }
+  .saved { color: var(--accent); font-size: 12px; margin-left: 8px; opacity: 0; transition: opacity .3s ease; }
+  .saved.show { opacity: 1; }
+  footer { margin-top: 18px; color: var(--muted); font-size: 14px; text-align:center; }
+  .sr { position: absolute; left: -9999px; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Cubs 2025–2026 Planner</h1>
+  <div class="sub">Thursdays 6:30–8:00 PM • Works offline • Saves to your browser (localStorage)</div>
+</header>
+
+<div class="toolbar">
+  <button id="resetDefaults">Reset to Default Plan</button>
+  <button id="clearStorage">Clear Saved Selections</button>
+  <button id="exportJson">Export Selections (JSON)</button>
+  <label role="button">
+    Import JSON
+    <input id="importJson" type="file" accept="application/json" class="sr"/>
+  </label>
+  <button id="printPage">Print</button>
+  <span id="saveToast" class="saved">Saved</span>
+</div>
+
+<table>
+  <thead>
+    <tr><th style="width:32%">Date</th><th>Activity</th></tr>
+  </thead>
+  <tbody id="rows"></tbody>
+</table>
+
+<footer>
+  Non-Thursday items are <em>italicized</em>. Your selections are saved automatically.
+</footer>
+
+<script>
+const STORAGE_KEY = "cubs_planner_2025_2026";
+const ACTIVITIES = ['Local Hike & Nature Bingo', 'Cards for Seniors / Art Night', 'Survival Basics (Indoors)', 'Halloween Games Night', 'Poppy Sales Support & Gratitude', 'Remembrance Day Ceremony (Non-Thursday)', 'Cooking Night', 'Movie Night', 'Candy Making / Decorating', 'Holiday Social & Service', 'Knife Skills (Soap/Soft Wood)', 'Live In-Person Video Game (Gym Relays)', 'Campfire Skills (Fire Triangle/Sparks)', 'Build/Volunteer Project (Birdhouses, etc.)', 'STEM Build (Rubber-band Racers / Catapults)', 'Baden-Powell Banquet Prep (Skits/Songs)', 'Baden-Powell Banquet Event (Non-Thursday)', 'Kub Kars Build Night #1', 'Kub Kars Build Night #2 / Test & Tune', 'Kub Kars Rally / Race Day (Non-Thursday)', 'Compass & Navigation Games', 'Canoe Clinic Intro / Pool Session (Book-Dependent)', 'Fishing Evening / Casting Games', 'Park Cleanup / Community Service', 'Archery / Axe Throwing (Booking)', 'Camp Prep: Gear/Tents/Menus/Stoves', 'Weekend Camp (Non-Thursday)', 'Closing Ceremony & Awards', 'Buffer / Weather Fallback'];
+const SCHEDULE = [{'date': '2025-10-09', 'label': 'Thu Oct 9, 2025', 'default': 'Local Hike & Nature Bingo'}, {'date': '2025-10-16', 'label': 'Thu Oct 16, 2025', 'default': 'Cards for Seniors / Art Night'}, {'date': '2025-10-23', 'label': 'Thu Oct 23, 2025', 'default': 'Survival Basics (Indoors)'}, {'date': '2025-10-30', 'label': 'Thu Oct 30, 2025', 'default': 'Halloween Games Night'}, {'date': '2025-11-06', 'label': 'Thu Nov 6, 2025', 'default': 'Poppy Sales Support & Gratitude'}, {'date': '2025-11-11', 'label': 'Tue Nov 11, 2025 (Non-Thursday)', 'default': 'Remembrance Day Ceremony (Non-Thursday)'}, {'date': '2025-11-13', 'label': 'Thu Nov 13, 2025', 'default': 'Cooking Night'}, {'date': '2025-11-20', 'label': 'Thu Nov 20, 2025', 'default': 'Movie Night'}, {'date': '2025-11-27', 'label': 'Thu Nov 27, 2025', 'default': 'Build/Volunteer Project (Birdhouses, etc.)'}, {'date': '2025-12-04', 'label': 'Thu Dec 4, 2025', 'default': 'Candy Making / Decorating'}, {'date': '2025-12-11', 'label': 'Thu Dec 11, 2025', 'default': 'Holiday Social & Service'}, {'date': '2025-12-18', 'label': 'Thu Dec 18, 2025', 'default': 'Buffer / Weather Fallback'}, {'date': '2026-01-08', 'label': 'Thu Jan 8, 2026', 'default': 'Knife Skills (Soap/Soft Wood)'}, {'date': '2026-01-15', 'label': 'Thu Jan 15, 2026', 'default': 'Live In-Person Video Game (Gym Relays)'}, {'date': '2026-01-22', 'label': 'Thu Jan 22, 2026', 'default': 'Campfire Skills (Fire Triangle/Sparks)'}, {'date': '2026-01-29', 'label': 'Thu Jan 29, 2026', 'default': 'Build/Volunteer Project (Birdhouses, etc.)'}, {'date': '2026-02-05', 'label': 'Thu Feb 5, 2026', 'default': 'Build/Volunteer Project (Birdhouses, etc.)'}, {'date': '2026-02-12', 'label': 'Thu Feb 12, 2026', 'default': 'Baden-Powell Banquet Prep (Skits/Songs)'}, {'date': '2026-02-26', 'label': 'Thu Feb 26, 2026', 'default': 'STEM Build (Rubber-band Racers / Catapults)'}, {'date': '2026-02-28', 'label': 'Sat late Feb (Non-Thursday)', 'default': 'Baden-Powell Banquet Event (Non-Thursday)'}, {'date': '2026-03-05', 'label': 'Thu Mar 5, 2026', 'default': 'Kub Kars Build Night #1'}, {'date': '2026-03-12', 'label': 'Thu Mar 12, 2026', 'default': 'Kub Kars Build Night #2 / Test & Tune'}, {'date': '2026-03-14', 'label': 'Sat Mar 14, 2026 (Non-Thursday)', 'default': 'Kub Kars Rally / Race Day (Non-Thursday)'}, {'date': '2026-04-02', 'label': 'Thu Apr 2, 2026', 'default': 'Compass & Navigation Games'}, {'date': '2026-04-09', 'label': 'Thu Apr 9, 2026', 'default': 'Local Hike & Nature Bingo'}, {'date': '2026-04-16', 'label': 'Thu Apr 16, 2026', 'default': 'Canoe Clinic Intro / Pool Session (Book-Dependent)'}, {'date': '2026-04-23', 'label': 'Thu Apr 23, 2026', 'default': 'Park Cleanup / Community Service'}, {'date': '2026-04-30', 'label': 'Thu Apr 30, 2026', 'default': 'Buffer / Weather Fallback'}, {'date': '2026-05-07', 'label': 'Thu May 7, 2026', 'default': 'Camp Prep: Gear/Tents/Menus/Stoves'}, {'date': '2026-05-14', 'label': 'Thu May 14, 2026', 'default': 'Fishing Evening / Casting Games'}, {'date': '2026-05-21', 'label': 'Thu May 21, 2026', 'default': 'Campfire Skills (Fire Triangle/Sparks)'}, {'date': '2026-05-24', 'label': 'Late May Weekend (Non-Thursday)', 'default': 'Weekend Camp (Non-Thursday)'}, {'date': '2026-06-04', 'label': 'Thu Jun 4, 2026', 'default': 'STEM Build (Rubber-band Racers / Catapults)'}, {'date': '2026-06-11', 'label': 'Thu Jun 11, 2026', 'default': 'Canoe Clinic Intro / Pool Session (Book-Dependent)'}, {'date': '2026-06-18', 'label': 'Thu Jun 18, 2026', 'default': 'Closing Ceremony & Awards'}];
+
+const rowsEl = document.getElementById("rows");
+const toast = document.getElementById("saveToast");
+
+function showToast() {
+  toast.classList.add("show");
+  setTimeout(() => toast.classList.remove("show"), 900);
+}
+
+function buildRow(entry, value) {
+  const tr = document.createElement("tr");
+  const dateCell = document.createElement("td");
+  dateCell.textContent = entry.label;
+  if (entry.label.toLowerCase().includes("non-thursday")) dateCell.className = "nonthu";
+
+  const selCell = document.createElement("td");
+  const sel = document.createElement("select");
+  ACTIVITIES.forEach(a => {
+    const o = document.createElement("option");
+    o.value = a; o.textContent = a;
+    sel.appendChild(o);
+  });
+  sel.value = value || entry.default;
+
+  sel.addEventListener("change", () => {
+    saveSelections();
+    showToast();
+  });
+
+  selCell.appendChild(sel);
+  tr.appendChild(dateCell);
+  tr.appendChild(selCell);
+  return tr;
+}
+
+function render(saved) {
+  rowsEl.innerHTML = "";
+  SCHEDULE.forEach((entry, idx) => {
+    const val = saved && saved[idx] ? saved[idx] : entry.default;
+    rowsEl.appendChild(buildRow(entry, val));
+  });
+}
+
+function getSelectionsArray() {
+  return Array.from(rowsEl.querySelectorAll("select")).map(s => s.value);
+}
+
+function saveSelections() {
+  const arr = getSelectionsArray();
+  localStorage.setItem(STORAGE_KEY, JSON.stringify(arr));
+}
+
+function loadSelections() {
+  try {
+    const raw = localStorage.getItem(STORAGE_KEY);
+    if (!raw) return null;
+    const arr = JSON.parse(raw);
+    if (!Array.isArray(arr)) return null;
+    return arr;
+  } catch (e) {
+    return null;
+  }
+}
+
+function resetDefaults() {
+  localStorage.removeItem(STORAGE_KEY);
+  render(null);
+  showToast();
+}
+
+function clearStorage() {
+  localStorage.removeItem(STORAGE_KEY);
+  showToast();
+}
+
+function exportJson() {
+  const data = getSelectionsArray();
+  const blob = new Blob([JSON.stringify({ schedule: SCHEDULE, selections: data }, null, 2)], { type: "application/json" });
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement("a");
+  a.href = url;
+  a.download = "cubs_planner_2025_2026_selections.json";
+  a.click();
+  URL.revokeObjectURL(url);
+}
+
+function importJson(file) {
+  const reader = new FileReader();
+  reader.onload = () => {
+    try {
+      const obj = JSON.parse(reader.result);
+      if (obj && Array.isArray(obj.selections)) {
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(obj.selections));
+        render(obj.selections);
+        showToast();
+      } else if (Array.isArray(obj)) {
+        // Allow simple array import
+        localStorage.setItem(STORAGE_KEY, JSON.stringify(obj));
+        render(obj);
+        showToast();
+      } else {
+        alert("Invalid JSON format.");
+      }
+    } catch (e) {
+      alert("Could not parse JSON.");
+    }
+  };
+  reader.readAsText(file);
+}
+
+document.getElementById("resetDefaults").addEventListener("click", resetDefaults);
+document.getElementById("clearStorage").addEventListener("click", clearStorage);
+document.getElementById("exportJson").addEventListener("click", exportJson);
+document.getElementById("importJson").addEventListener("change", (e) => {
+  if (e.target.files && e.target.files[0]) importJson(e.target.files[0]);
+});
+document.getElementById("printPage").addEventListener("click", () => window.print());
+
+// Initial render
+render(loadSelections());
+</script>
+</body>
+</html>
